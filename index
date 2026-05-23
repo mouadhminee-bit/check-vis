@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vérifier l'adaptation d'une image pour impression carte de visite</title>
+    <style>
+        :root {
+            --gold: #C9A84C;
+            --dark: #0a0a0a;
+            --card-bg: #161616;
+            --text: #e0e0e0;
+            --success: #4caf50;
+            --warn: #ff9800;
+            --error: #f44336;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: #141414; color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh; padding: 40px 20px;
+        }
+        .container {
+            background: var(--card-bg);
+            border: 1px solid rgba(201,168,76,0.3);
+            border-radius: 12px;
+            padding: 32px;
+            max-width: 700px;
+            width: 100%;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+        }
+        h1 {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-size: 28px;
+            letter-spacing: 2px;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+        h1 em { color: var(--gold); font-style: normal; }
+        .subtitle {
+            text-align: center;
+            font-size: 13px;
+            letter-spacing: 2px;
+            color: #888;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+        }
+        .drop-zone {
+            border: 2px dashed rgba(201,168,76,0.5);
+            border-radius: 8px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-bottom: 24px;
+        }
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: var(--gold);
+            background: rgba(201,168,76,0.05);
+        }
+        .drop-zone p {
+            font-size: 14px;
+            color: #aaa;
+            margin: 4px 0;
+        }
+        .drop-zone .icon {
+            font-size: 36px;
+            margin-bottom: 8px;
+        }
+        #fileInput { display: none; }
+        .result-box {
+            background: #0f0f0f;
+            border-radius: 8px;
+            padding: 24px;
+            display: none;
+        }
+        .result-box.active { display: block; }
+        .image-preview {
+            max-width: 200px;
+            max-height: 140px;
+            margin: 0 auto 16px;
+            display: block;
+            border-radius: 4px;
+            box-shadow: 0 0 0 2px rgba(201,168,76,0.3);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+        }
+        th, td {
+            text-align: left;
+            padding: 8px 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            font-size: 14px;
+        }
+        th { color: var(--gold); width: 50%; }
+        .verdict {
+            margin-top: 20px;
+            padding: 16px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 15px;
+            text-align: center;
+        }
+        .verdict.ok { background: rgba(76,175,80,0.15); color: var(--success); }
+        .verdict.warning { background: rgba(255,152,0,0.15); color: var(--warn); }
+        .verdict.error { background: rgba(244,67,54,0.15); color: var(--error); }
+        .note {
+            margin-top: 24px;
+            font-size: 12px;
+            color: #666;
+            line-height: 1.6;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            padding-top: 16px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1><em>YACOUT</em> CONSULTING</h1>
+    <div class="subtitle">Vérificateur d'image pour impression</div>
+
+    <div class="drop-zone" id="dropZone">
+        <div class="icon">🖼️</div>
+        <p>Glissez-déposez une image ici</p>
+        <p style="font-size:12px;">ou cliquez pour parcourir</p>
+        <input type="file" id="fileInput" accept="image/*">
+    </div>
+
+    <div class="result-box" id="resultBox">
+        <img id="preview" class="image-preview" alt="Aperçu" />
+        <table>
+            <tr><th>Dimensions (pixels)</th><td id="pixelDim"></td></tr>
+            <tr><th>Taille d'impression à 300 DPI</th><td id="printSize300"></td></tr>
+            <tr><th>Format carte de visite requis</th><td>85 × 54 mm (carte de crédit)</td></tr>
+            <tr><th>Pixels minimum nécessaires (300 DPI)</th><td>1004 × 638 px</td></tr>
+            <tr><th>Rapport hauteur/largeur actuel</th><td id="aspectRatio"></td></tr>
+        </table>
+        <div class="verdict" id="verdict"></div>
+    </div>
+
+    <div class="note">
+        <strong>💡 Comment ça marche :</strong><br>
+        • L'outil lit les dimensions de votre image (largeur × hauteur en pixels).<br>
+        • Il calcule la taille d'impression à <strong>300 DPI</strong> (standard pour l'impression).<br>
+        • Il compare avec le format carte de visite (85 × 54 mm).<br>
+        • Si votre image fait au moins <strong>1004 × 638 px</strong>, elle est prête pour l'impression.
+    </div>
+</div>
+
+<script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const resultBox = document.getElementById('resultBox');
+    const preview = document.getElementById('preview');
+    const pixelDim = document.getElementById('pixelDim');
+    const printSize300 = document.getElementById('printSize300');
+    const aspectRatio = document.getElementById('aspectRatio');
+    const verdict = document.getElementById('verdict');
+
+    const TARGET_W = 85; // mm
+    const TARGET_H = 54; // mm
+    const DPI = 300;
+    const MM_PER_INCH = 25.4;
+    const MIN_PX_W = Math.ceil(TARGET_W / MM_PER_INCH * DPI); // ~1004
+    const MIN_PX_H = Math.ceil(TARGET_H / MM_PER_INCH * DPI); // ~638
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', handleFileSelect);
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        const files = e.dataTransfer.files;
+        if (files.length) processFile(files[0]);
+    });
+
+    function handleFileSelect(e) {
+        const file = e.target.files[0];
+        if (file) processFile(file);
+    }
+
+    function processFile(file) {
+        if (!file.type.startsWith('image/')) {
+            alert('Veuillez sélectionner un fichier image.');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            const img = new Image();
+            img.onload = function() {
+                displayResult(img);
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function displayResult(img) {
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+
+        preview.src = img.src;
+        pixelDim.textContent = `${w} × ${h} px`;
+        
+        const printW = (w / DPI) * MM_PER_INCH;
+        const printH = (h / DPI) * MM_PER_INCH;
+        printSize300.textContent = `${printW.toFixed(1)} × ${printH.toFixed(1)} mm`;
+
+        const ratio = (w / h).toFixed(2);
+        const targetRatio = (TARGET_W / TARGET_H).toFixed(2);
+        aspectRatio.textContent = `${ratio} (carte de visite : ${targetRatio})`;
+
+        let verdictText = '';
+        let verdictClass = '';
+
+        const enoughPixels = w >= MIN_PX_W && h >= MIN_PX_H;
+        const ratioClose = Math.abs(w/h - TARGET_W/TARGET_H) < 0.05;
+
+        if (enoughPixels && ratioClose) {
+            verdictText = '✅ Parfait ! Votre image a une résolution et un ratio adaptés pour une impression en 85×54 mm à 300 DPI.';
+            verdictClass = 'ok';
+        } else if (!enoughPixels && !ratioClose) {
+            verdictText = '⚠️ Résolution insuffisante ET ratio différent du format carte de visite. L\'image sera floue et devra être recadrée/étirée.';
+            verdictClass = 'error';
+        } else if (!enoughPixels) {
+            verdictText = '⚠️ Résolution insuffisante. L\'image risque d\'être floue à l\'impression. Utilisez une image d\'au moins 1004×638 px.';
+            verdictClass = 'warning';
+        } else {
+            verdictText = '⚠️ Le ratio hauteur/largeur ne correspond pas au format carte de visite (1.57). L\'image sera rognée ou déformée.';
+            verdictClass = 'warning';
+        }
+
+        verdict.textContent = verdictText;
+        verdict.className = `verdict ${verdictClass}`;
+        resultBox.classList.add('active');
+    }
+</script>
+</body>
+</html>
